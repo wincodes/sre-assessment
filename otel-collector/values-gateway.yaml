@@ -1,0 +1,132 @@
+mode: deployment
+
+replicaCount: 2
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+service:
+  type: ClusterIP
+
+ports:
+  otlp:
+    enabled: true
+    containerPort: 4317
+    servicePort: 4317
+    protocol: TCP
+  otlp-http:
+    enabled: true
+    containerPort: 4318
+    servicePort: 4318
+    protocol: TCP
+  zipkin:
+    enabled: true
+    containerPort: 9411
+    servicePort: 9411
+    protocol: TCP
+  zpages:
+    enabled: true
+    containerPort: 55679
+    servicePort: 55679
+    protocol: TCP
+
+config:
+  extensions:
+    health_check:
+      endpoint: 0.0.0.0:13133
+    zpages:
+      endpoint: 0.0.0.0:55679
+    pprof:
+      endpoint: 0.0.0.0:1777
+
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+    zipkin:
+      endpoint: 0.0.0.0:9411
+
+  processors:
+    memory_limiter:
+      check_interval: 2s
+      limit_mib: 1024
+      spike_limit_mib: 256
+    k8sattributes:
+      auth_type: serviceAccount
+      passthrough: false
+      extract:
+        metadata:
+          - k8s.namespace.name
+          - k8s.pod.name
+          - k8s.deployment.name
+          - k8s.node.name
+      pod_association:
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+        - sources:
+            - from: connection
+    resource:
+      attributes:
+        - key: collector.role
+          value: gateway
+          action: upsert
+    tail_sampling:
+      decision_wait: 10s
+      num_traces: 50000
+      expected_new_traces_per_sec: 500
+      policies:
+        - name: errors
+          type: status_code
+          status_code:
+            status_codes: [ERROR]
+        - name: long-latency
+          type: latency
+          latency:
+            threshold_ms: 1500
+        - name: success-ratio
+          type: probabilistic
+          probabilistic:
+            sampling_percentage: 10
+    batch:
+      timeout: 2s
+      send_batch_size: 2048
+
+  exporters:
+    otlphttp/apm:
+      endpoint: http://apm-server.apm.svc.cluster.local:8200
+      headers:
+        Authorization: "Bearer ${ELASTIC_APM_TOKEN}"
+      tls:
+        insecure: true
+      compression: gzip
+      retry_on_failure:
+        enabled: true
+      sending_queue:
+        enabled: true
+        num_consumers: 8
+        queue_size: 4000
+
+  service:
+    telemetry:
+      logs:
+        level: info
+      metrics:
+        address: 0.0.0.0:8888
+    extensions: [health_check, zpages, pprof]
+    pipelines:
+      traces:
+        receivers: [otlp, zipkin]
+        processors: [memory_limiter, k8sattributes, resource, tail_sampling, batch]
+        exporters: [otlphttp/apm]
+      metrics:
+        receivers: [otlp]
+        processors: [memory_limiter, k8sattributes, resource, batch]
+        exporters: [otlphttp/apm]
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, k8sattributes, resource, batch]
+        exporters: [otlphttp/apm]

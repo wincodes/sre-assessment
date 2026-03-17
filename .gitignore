@@ -1,0 +1,57 @@
+# -----------------------------
+# OS / Editor
+# -----------------------------
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# -----------------------------
+# Node.js dependencies/artifacts
+# -----------------------------
+**/node_modules/
+**/.npm/
+**/.pnpm-store/
+**/.yarn/
+**/dist/
+**/build/
+**/.next/
+**/.nuxt/
+**/.cache/
+
+# -----------------------------
+# Python dependencies/artifacts
+# -----------------------------
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.tox/
+**/.nox/
+**/.venv/
+**/venv/
+**/env/
+**/.eggs/
+**/*.egg-info/
+**/site/
+
+# -----------------------------
+# Go dependencies/artifacts
+# -----------------------------
+**/vendor/
+**/bin/
+**/pkg/
+**/*.test
+**/coverage.out
+
+# -----------------------------
+# Logs / runtime artifacts
+# -----------------------------
+**/*.log
+**/.env
+**/.env.*
+!.env.example

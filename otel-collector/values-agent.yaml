@@ -1,0 +1,152 @@
+mode: daemonset
+
+image:
+  repository: otel/opentelemetry-collector-k8s
+
+presets:
+  kubernetesAttributes:
+    enabled: true
+  logsCollection:
+    enabled: true
+
+extraEnvs:
+  - name: MY_NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  - name: MY_POD_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+  - name: MY_POD_NAMESPACE
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.namespace
+
+ports:
+  otlp:
+    enabled: true
+    containerPort: 4317
+    servicePort: 4317
+    hostPort: 4317
+    protocol: TCP
+  otlp-http:
+    enabled: true
+    containerPort: 4318
+    servicePort: 4318
+    hostPort: 4318
+    protocol: TCP
+  zipkin:
+    enabled: true
+    containerPort: 9411
+    servicePort: 9411
+    hostPort: 9411
+    protocol: TCP
+  zpages:
+    enabled: true
+    containerPort: 55679
+    servicePort: 55679
+    protocol: TCP
+
+config:
+  extensions:
+    health_check:
+      endpoint: 0.0.0.0:13133
+    zpages:
+      endpoint: 0.0.0.0:55679
+    pprof:
+      endpoint: 0.0.0.0:1777
+
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+    zipkin:
+      endpoint: 0.0.0.0:9411
+    hostmetrics:
+      collection_interval: 15s
+      scrapers:
+        cpu: {}
+        memory: {}
+        load: {}
+        disk: {}
+        filesystem: {}
+        network: {}
+        processes: {}
+        process:
+          mute_process_name_error: true
+          mute_process_exe_error: true
+          mute_process_io_error: true
+    filelog:
+      include:
+        - /var/log/pods/*/*/*.log
+      exclude:
+        - /var/log/pods/*/otel-collector/*.log
+      start_at: beginning
+      operators:
+        - type: container
+
+  processors:
+    memory_limiter:
+      check_interval: 2s
+      limit_mib: 512
+      spike_limit_mib: 128
+    batch:
+      timeout: 2s
+      send_batch_size: 1024
+    resource:
+      attributes:
+        - key: collector.role
+          value: agent
+          action: upsert
+    k8sattributes:
+      auth_type: serviceAccount
+      passthrough: false
+      extract:
+        metadata:
+          - k8s.namespace.name
+          - k8s.pod.name
+          - k8s.pod.uid
+          - k8s.node.name
+          - k8s.deployment.name
+      pod_association:
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+        - sources:
+            - from: connection
+
+  exporters:
+    otlp:
+      endpoint: otel-gateway-collector.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+      compression: gzip
+      sending_queue:
+        enabled: true
+        num_consumers: 8
+        queue_size: 2000
+      retry_on_failure:
+        enabled: true
+
+  service:
+    telemetry:
+      metrics:
+        address: 0.0.0.0:8888
+    extensions: [health_check, zpages, pprof]
+    pipelines:
+      traces:
+        receivers: [otlp, zipkin]
+        processors: [memory_limiter, k8sattributes, resource, batch]
+        exporters: [otlp]
+      metrics:
+        receivers: [otlp, hostmetrics]
+        processors: [memory_limiter, k8sattributes, resource, batch]
+        exporters: [otlp]
+      logs:
+        receivers: [otlp, filelog]
+        processors: [memory_limiter, k8sattributes, resource, batch]
+        exporters: [otlp]

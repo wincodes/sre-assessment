@@ -1,0 +1,36 @@
+filebeat.inputs:
+  - type: filestream
+    id: calico-flow-logs
+    enabled: true
+    paths:
+      - /var/log/calico/flowlogs/*.log
+    parsers:
+      - ndjson:
+          target: ""
+          add_error_key: true
+    fields:
+      event.module: calico
+      event.dataset: calico.flow
+    fields_under_root: true
+
+  - type: filestream
+    id: k8s-audit-logs
+    enabled: true
+    paths:
+      - /var/log/kubernetes/audit/*.log
+    parsers:
+      - ndjson:
+          target: ""
+          add_error_key: true
+    fields:
+      event.module: kubernetes
+      event.dataset: kubernetes.audit
+    fields_under_root: true
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch-master.default.svc.cluster.local:9200"]
+  username: "${ELASTICSEARCH_USERNAME}"
+  password: "${ELASTICSEARCH_PASSWORD}"
+
+setup.ilm.enabled: true
+setup.template.enabled: true

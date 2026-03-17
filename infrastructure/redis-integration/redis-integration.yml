@@ -1,0 +1,25 @@
+inputs:
+  - type: redis/metrics
+    use_output: default
+    data_stream.namespace: default
+    streams:
+      - data_stream.dataset: redis.info
+        hosts:
+          - redis://redis-cart.default.svc.cluster.local:6379
+        period: 10s
+      - data_stream.dataset: redis.keyspace
+        hosts:
+          - redis://redis-cart.default.svc.cluster.local:6379
+        period: 10s
+      - data_stream.dataset: redis.key
+        hosts:
+          - redis://redis-cart.default.svc.cluster.local:6379
+        period: 60s
+
+  - type: redis/log
+    use_output: default
+    data_stream.namespace: default
+    streams:
+      - data_stream.dataset: redis.slowlog
+        hosts:
+          - redis://redis-cart.default.svc.cluster.local:6379

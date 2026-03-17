@@ -1,0 +1,24 @@
+name: sre-assessment-policy
+namespace: default
+description: Fleet policy for host, kube, db, redis, and nginx monitoring
+inputs:
+  - type: system/metrics
+    enabled: true
+    streams:
+      - data_stream.dataset: system.cpu
+      - data_stream.dataset: system.memory
+      - data_stream.dataset: system.diskio
+      - data_stream.dataset: system.filesystem
+      - data_stream.dataset: system.network
+      - data_stream.dataset: system.process_summary
+  - type: system/logfile
+    enabled: true
+    streams:
+      - data_stream.dataset: system.syslog
+      - data_stream.dataset: system.auth
+  - type: kubernetes/metrics
+    enabled: true
+    streams:
+      - data_stream.dataset: kubernetes.node
+      - data_stream.dataset: kubernetes.pod
+      - data_stream.dataset: kubernetes.container

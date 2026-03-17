@@ -1,0 +1,22 @@
+inputs:
+  - type: postgresql/metrics
+    use_output: default
+    data_stream.namespace: default
+    streams:
+      - data_stream.dataset: postgresql.database
+        hosts: ["postgresql://postgres:postgres@postgresql.default.svc.cluster.local:5432/postgres?sslmode=disable"]
+        period: 10s
+      - data_stream.dataset: postgresql.activity
+        hosts: ["postgresql://postgres:postgres@postgresql.default.svc.cluster.local:5432/postgres?sslmode=disable"]
+        period: 10s
+      - data_stream.dataset: postgresql.bgwriter
+        hosts: ["postgresql://postgres:postgres@postgresql.default.svc.cluster.local:5432/postgres?sslmode=disable"]
+        period: 30s
+
+  - type: postgresql/log
+    use_output: default
+    data_stream.namespace: default
+    streams:
+      - data_stream.dataset: postgresql.log
+        paths:
+          - /var/log/postgresql/*.log
